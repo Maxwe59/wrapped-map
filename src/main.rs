@@ -102,15 +102,19 @@ impl Map {
     //assuming the world coordinates are (0,0) centered.
     //sector in the first array in hte 0th index are top left corner
     //sector in the last array in the last index are bottom right
+    //returns (row, col): row counts down from the top edge, col counts right from the left edge
     fn convert_pos_sector(&self, pos: Vec3) -> (usize, usize) {
+        //distance from the top-left corner of the map
         let tl_cent = Vec2::new(
             pos.x + (self.size / 2.0),
             (pos.y + (-1.0 * self.size / 2.0)) * -1.0,
         );
-        return (
-            (self.size / tl_cent.x).floor() as usize,
-            (self.size / tl_cent.y).floor() as usize,
-        );
+        let sec_size = self.get_sector_size();
+        //clamp so positions exactly on the right/bottom edge stay inside the grid
+        let max_index = (self.get_sector_count() - 1) as f32;
+        let row = (tl_cent.y / sec_size).floor().clamp(0.0, max_index) as usize;
+        let col = (tl_cent.x / sec_size).floor().clamp(0.0, max_index) as usize;
+        (row, col)
     }
 
     fn get_sector_size(&self) -> f32 {
