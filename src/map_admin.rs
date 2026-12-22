@@ -4,6 +4,7 @@ use std::collections::HashMap;
 pub fn map_plugin(app: &mut App) {
     app.add_systems(Startup, spawn_map_sectors)
         .add_systems(Startup, label_sectors.after(spawn_map_sectors))
+        .add_systems(Startup, outline_sectors.after(spawn_map_sectors))
         .insert_resource(Map::new(500.0, 4));
 }
 
@@ -187,6 +188,13 @@ fn spawn_map_sectors(
     }
 }
 
+
+
+
+
+
+//TESTING FEATURES
+
 //marks the background tile entity of a sector, so other systems can find them
 #[derive(Component)]
 struct SectorTile;
@@ -218,5 +226,61 @@ fn label_sectors(
             TextColor(Color::BLACK),
             Transform::from_xyz(0.0, 0.0, 0.5).with_scale(Vec3::splat(1.0 / sec_size)),
         ));
+    }
+}
+
+//draws a thin grey line on every side of each newly spawned sector tile,
+//and a thick black line on the sides that lie on the outer edge of the map
+fn outline_sectors(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    map: Res<Map>,
+    new_tiles: Query<Entity, Added<SectorTile>>,
+) {
+    let last = map.get_sector_count() as usize - 1;
+    let sec_size = map.get_sector_size();
+
+    //one shared mesh and two shared materials for every line, so bevy can batch them
+    let line_mesh = meshes.add(Rectangle::default());
+    let edge_material = materials.add(Color::BLACK);
+    let inner_material = materials.add(Color::srgb(0.85, 0.85, 0.85));
+
+    //line thickness in world units, converted to the tile's local space (the tile is scaled up to sec_size)
+    let edge_t = (sec_size * 0.02) / sec_size;
+    let inner_t = 2.0 / sec_size;
+
+    for tile in &new_tiles {
+        let Some(&(row, col, _)) = map.global_map.get(&tile) else {
+            continue;
+        };
+
+        //(is this side on the map's outer edge, unit direction from the tile center to that side)
+        let sides = [
+            (row == 0, Vec2::Y),     //top
+            (row == last, -Vec2::Y), //bottom
+            (col == 0, -Vec2::X),    //left
+            (col == last, Vec2::X),  //right
+        ];
+
+        commands.entity(tile).with_children(|tile| {
+            for (on_edge, dir) in sides {
+                //edge lines sit slightly above inner lines so the grey never draws over the black corners
+                let (t, material, z) = if on_edge {
+                    (edge_t, edge_material.clone(), 0.45)
+                } else {
+                    (inner_t, inner_material.clone(), 0.4)
+                };
+                //tile local space spans -0.5..0.5; put the line just inside the side it belongs to
+                let offset = dir * (0.5 - t / 2.0);
+                let scale = if dir.x == 0.0 { Vec2::new(1.0, t) } else { Vec2::new(t, 1.0) };
+                tile.spawn((
+                    Mesh2d(line_mesh.clone()),
+                    MeshMaterial2d(material),
+                    //above the tile, below the number label (0.5)
+                    Transform::from_translation(offset.extend(z)).with_scale(scale.extend(1.0)),
+                ));
+            }
+        });
     }
 }

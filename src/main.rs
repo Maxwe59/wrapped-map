@@ -12,3 +12,18 @@ fn main() {
         .add_plugins(map_plugin)
         .run();
 }
+
+
+
+/*
+
+todo:
+setup server and client implementations
+cleanup function to hide entities not visible by player
+
+water visuals for the map, the entire map is an ocean starting off
+create procedural map generation, have islands and land blocks be generated 
+
+
+
+*/

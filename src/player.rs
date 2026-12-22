@@ -34,9 +34,7 @@ fn player_spawn(
     map.insert_object(entity, Vec2::ZERO.extend(1.0), ObjType::TPlayer);
 }
 
-//fn player_movement - using wasd allows player to move, use map request_translation method to change player position
 //fn despawner - after any component is despawned also in map, map calls the destroy method and removes it
-//fn object_manager - for every entity within a certain amount of sectors of player, render these. use the exact position map gives you, spawn them relative to the player. make sure to implement sector wraparaound
 //fn visibility_manager - for every entity that is spawned but NOT in the current sectors being rendered, make invisible
 
 fn object_manager(
