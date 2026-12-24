@@ -5,7 +5,7 @@ pub fn map_plugin(app: &mut App) {
     app.add_systems(Startup, spawn_map_sectors)
         .add_systems(Startup, label_sectors.after(spawn_map_sectors))
         .add_systems(Startup, outline_sectors.after(spawn_map_sectors))
-        .insert_resource(Map::new(500.0, 4));
+        .insert_resource(Map::new(800.0, 3));
 }
 
 #[derive(PartialEq, Eq, Hash, Clone, Copy)]
@@ -188,11 +188,6 @@ fn spawn_map_sectors(
     }
 }
 
-
-
-
-
-
 //TESTING FEATURES
 
 //marks the background tile entity of a sector, so other systems can find them
@@ -273,7 +268,11 @@ fn outline_sectors(
                 };
                 //tile local space spans -0.5..0.5; put the line just inside the side it belongs to
                 let offset = dir * (0.5 - t / 2.0);
-                let scale = if dir.x == 0.0 { Vec2::new(1.0, t) } else { Vec2::new(t, 1.0) };
+                let scale = if dir.x == 0.0 {
+                    Vec2::new(1.0, t)
+                } else {
+                    Vec2::new(t, 1.0)
+                };
                 tile.spawn((
                     Mesh2d(line_mesh.clone()),
                     MeshMaterial2d(material),

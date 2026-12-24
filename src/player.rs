@@ -1,11 +1,26 @@
 use crate::map_admin::{Map, ObjType};
+use bevy::ecs::entity::EntityHashSet; //use this later
 use bevy::prelude::*;
+use std::collections::HashSet;
 
 pub fn player_plugin(app: &mut App) {
     app.add_systems(Startup, setup)
         .add_systems(Startup, player_spawn)
         .add_systems(Update, player_movement)
-        .add_systems(Update, object_manager);
+        .add_systems(Update, object_manager)
+        .insert_resource(ObjTracker::new());
+}
+
+#[derive(Resource)]
+struct ObjTracker {
+    old_frame: HashSet<Entity>,
+}
+impl ObjTracker {
+    fn new() -> Self {
+        ObjTracker {
+            old_frame: HashSet::new(),
+        }
+    }
 }
 
 #[derive(Component)]
@@ -41,7 +56,9 @@ fn object_manager(
     map: Res<Map>,
     player: Single<Entity, With<Player>>,
     mut transforms: Query<&mut Transform>,
+    mut visibilities: Query<&mut Visibility>,
     projection: Single<&Projection, With<Camera2d>>,
+    mut tracker: ResMut<ObjTracker>,
 ) {
     let player_sector = map.global_map[&player];
     let player_world_pos = map.matrix[player_sector.0][player_sector.1][&player_sector.2][&player];
@@ -52,9 +69,9 @@ fn object_manager(
     };
 
     let sectors_visible = map.calc_visible_sectors(player_world_pos, world_pos_visible);
-
-    for sector in sectors_visible {
-        let sector = &map.matrix[sector.0][sector.1];
+    let mut track_new_frame: HashSet<Entity> = HashSet::new();
+    for sector_pos in sectors_visible {
+        let sector = &map.matrix[sector_pos.0][sector_pos.1];
         for stat in sector.values().flatten() {
             if *stat.0 == *player {
                 if let Ok(mut transform) = transforms.get_mut(*stat.0) {
@@ -71,8 +88,22 @@ fn object_manager(
                     transform.translation = dist_from_player;
                 }
             }
+            //if object was in last frame and visible this frame:
+            track_new_frame.insert(*stat.0);
+            tracker.old_frame.remove(stat.0);
+            if let Ok(mut visibile) = visibilities.get_mut(*stat.0) {
+                *visibile = Visibility::Visible;
+            }
         }
     }
+    for entity in &tracker.old_frame {
+        //make all entities invisible
+        if let Ok(mut visibile) = visibilities.get_mut(*entity) {
+            *visibile = Visibility::Hidden;
+        }
+    }
+    //replace old frame with current frame
+    tracker.old_frame = track_new_frame;
 }
 
 fn player_movement(
